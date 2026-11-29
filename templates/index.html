@@ -1,86 +1,330 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Review Sentiment Demo</title>
-<style>
- body{font-family:system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;color:#222}
- textarea{width:100%;height:110px;padding:8px;font:inherit;box-sizing:border-box}
- button{margin-top:10px;padding:8px 18px;font:inherit;cursor:pointer}
- .or{margin:14px 0 6px;color:#666}
- #out{margin-top:20px;display:none}
- .label{padding:14px;border-radius:6px;font-size:1.4em;font-weight:700}
- .positive{background:#e3f6e8}.negative{background:#fde7e7}.neutral{background:#eceff3}
- .error{color:#a00}
- .note{color:#666;font-size:.9em;margin-bottom:6px}
- .scroll{max-height:380px;overflow:auto;border:1px solid #ddd;border-radius:6px}
- table{border-collapse:collapse;width:100%}
- th,td{padding:6px 10px;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
- th{position:sticky;top:0;background:#f6f6f6}
- td.s{white-space:nowrap;font-weight:600}
- td.s.positive{color:#14783a;background:none}td.s.negative{color:#b3261e;background:none}td.s.neutral{color:#555;background:none}
-</style></head><body>
-<h2>Customer Review Sentiment</h2>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer Review Sentiment</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="{{ url_for('home') }}">Review Sentiment</a>
+    <div><a class="active" href="{{ url_for('home') }}">Home</a>
+      <a href="{{ url_for('metrics') }}">Model Metrics</a></div>
+  </nav>
+  <main class="page">
+    <header class="page-heading">
+      <p class="eyebrow">CUSTOMER FEEDBACK</p>
+      <h1>Understand every review</h1>
+      <p>Analyze one product review or upload a CSV to explore sentiment at a glance.</p>
+    </header>
 
-<textarea id="review" placeholder="Type or paste a review..."></textarea>
-<div class="or">or upload a CSV file of reviews (if a file is chosen, it is used instead of the text box)</div>
-<input type="file" id="file" accept=".csv,text/csv"><br>
-<button id="go">Analyze</button>
-<div id="out"></div>
+    <section class="panel input-panel">
+      <label for="review">Your review</label>
+      <textarea id="review" maxlength="5000" placeholder="Type or paste a product review (3-5000 characters)..."></textarea>
+      <div class="sample-actions" aria-label="Sample reviews">
+        <button class="button button-small button-muted" type="button" data-sample="The headphones sound fantastic, feel comfortable, and were easy to set up.">Positive example</button>
+        <button class="button button-small button-muted" type="button" data-sample="The blender stopped working after two uses, and customer support never replied.">Negative example</button>
+        <button class="button button-small button-muted" type="button" data-sample="The mug is a standard size and arrived in a plain cardboard box.">Neutral example</button>
+        <button class="button button-small button-clear" id="clear" type="button">Clear</button>
+      </div>
+      <div class="upload-row">
+        <label for="file">Or upload a CSV file of reviews</label>
+        <input type="file" id="file" accept=".csv,text/csv">
+        <p class="help-text">Use a header such as review, text, comment, or feedback. Maximum upload size: 5 MB.</p>
+      </div>
+      <button class="button button-primary" id="go" type="button">Analyze</button>
+    </section>
 
-<script>
-const out = document.getElementById('out');
-const show = (node) => { out.innerHTML = ''; out.style.display = 'block'; out.appendChild(node); };
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    <div id="out" class="output" aria-live="polite" hidden></div>
+  </main>
 
-async function post(url, options) {
-  try {
-    const r = await fetch(url, options);
-    const d = await r.json();
-    return { ok: r.ok, d };
-  } catch (e) {
-    return { ok: false, d: { error: 'Cannot reach the server. Start it with "python app.py" and open http://127.0.0.1:5000 in the browser (do not open index.html directly).' } };
-  }
-}
+  <script>
+    const output = document.getElementById('out');
+    const analyzeButton = document.getElementById('go');
+    const fileInput = document.getElementById('file');
+    const sampleEmojis = { positive: '😊', negative: '😠', neutral: '😐' };
+    let activeCharts = [];
 
-document.getElementById('go').onclick = async () => {
-  show(el('div', 'note', 'Analyzing...'));
-  const file = document.getElementById('file').files[0];
+    // Build output with text nodes so uploaded review content is never treated as HTML.
+    function element(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
 
-  if (file) {                                    // ---- CSV of many reviews ----
-    const form = new FormData(); form.append('file', file);
-    const { ok, d } = await post('/api/predict_csv', { method: 'POST', body: form });
-    if (!ok) return show(el('div', 'error', d.error || 'Server error'));
-    return showTable(d);
-  }
-  // ---- single review ----
-  const { ok, d } = await post('/api/predict', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ review: document.getElementById('review').value }) });
-  if (!ok) return show(el('div', 'error', d.error || 'Server error'));
-  show(el('div', 'label ' + d.label, d.label.toUpperCase()));
-};
+    // Replace prior results and display the next result or error.
+    function show(node) {
+      output.replaceChildren(node);
+      output.hidden = false;
+    }
 
-function showTable(d) {
-  const wrap = el('div');
-  wrap.appendChild(el('div', 'note', `${d.results.length} reviews analyzed (reviews read from column "${d.column}")`));
-  const box = el('div', 'scroll'), table = el('table'), head = el('tr');
-  head.append(el('th', '', 'Review'), el('th', '', 'Sentiment'));
-  table.appendChild(head);
-  for (const r of d.results) {
-    const tr = el('tr');
-    tr.append(el('td', '', r.review), el('td', 's ' + r.sentiment, r.sentiment));
-    table.appendChild(tr);
-  }
-  box.appendChild(table); wrap.appendChild(box);
+    // Release chart instances before replacing their canvases.
+    function clearCharts() {
+      activeCharts.forEach((chart) => chart.destroy());
+      activeCharts = [];
+    }
 
-  const btn = el('button', '', 'Download results (CSV)');
-  btn.onclick = () => {
-    const q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
-    const csv = '﻿' + 'review,sentiment\r\n' + d.results.map(r => q(r.review) + ',' + r.sentiment).join('\r\n');
-    const a = el('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = 'sentiment_results.csv'; a.click();
-  };
-  wrap.appendChild(btn);
-  show(wrap);
-}
-</script></body></html>
+    // Send an API request and turn network or non-JSON failures into a friendly message.
+    async function post(url, options) {
+      try {
+        const response = await fetch(url, options);
+        const data = await response.json().catch(() => ({
+          error: 'The server returned an unexpected response. Please try again.'
+        }));
+        return { ok: response.ok, data };
+      } catch {
+        return {
+          ok: false,
+          data: { error: 'Cannot reach the server. Start the app and open http://127.0.0.1:5000.' }
+        };
+      }
+    }
+
+    // Render a probability bar for each sentiment class.
+    function addProbabilityRows(parent, probabilities) {
+      for (const label of ['positive', 'negative', 'neutral']) {
+        const value = Number(probabilities[label] || 0);
+        const row = element('div', 'probability-row');
+        const name = element('span', 'probability-name', label);
+        const bar = document.createElement('progress');
+        bar.max = 100;
+        bar.value = value;
+        bar.setAttribute('aria-label', `${label}: ${value.toFixed(1)}%`);
+        bar.className = `progress-${label}`;
+        row.append(name, bar, element('strong', '', `${value.toFixed(1)}%`));
+        parent.appendChild(row);
+      }
+    }
+
+    // Render the single-review result card with confidence and class probabilities.
+    function showSingleResult(data) {
+      const card = element('section', `panel result-card tone-${data.label}`);
+      const headline = element('div', 'result-headline');
+      headline.append(
+        element('span', 'result-emoji', sampleEmojis[data.label]),
+        element('div', '', data.label.toUpperCase())
+      );
+      card.appendChild(headline);
+      card.appendChild(element('p', 'confidence-line', `Confidence: ${Number(data.confidence).toFixed(1)}%`));
+      if (data.low_confidence) {
+        card.appendChild(element('p', 'warning', 'Low confidence - please review manually'));
+      }
+      if (data.neutral_reason) {
+        card.appendChild(element(
+          'p', 'neutral-reason', `Neutral: ${data.neutral_reason.toLowerCase()}`));
+      }
+      card.appendChild(element('h2', 'section-title', 'Class probabilities'));
+      addProbabilityRows(card, data.probabilities);
+      show(card);
+    }
+
+    // Calculate summary cards and draw both CSV sentiment charts.
+    function addCsvSummary(parent, results) {
+      const counts = { positive: 0, negative: 0, neutral: 0 };
+      let confidenceTotal = 0;
+      let lowConfidence = 0;
+      for (const result of results) {
+        counts[result.sentiment] += 1;
+        confidenceTotal += Number(result.confidence);
+        if (result.low_confidence) lowConfidence += 1;
+      }
+      const total = results.length;
+      const percentage = (count) => total ? `${(count * 100 / total).toFixed(1)}%` : '0.0%';
+      const average = total ? (confidenceTotal / total).toFixed(1) : '0.0';
+      const cards = element('div', 'summary-grid');
+      [
+        ['Reviews analyzed', String(total)],
+        ['Positive', percentage(counts.positive)],
+        ['Negative', percentage(counts.negative)],
+        ['Neutral', percentage(counts.neutral)],
+        ['Average confidence', `${average}%`],
+        ['Low confidence', String(lowConfidence)]
+      ].forEach(([title, value]) => {
+        const card = element('div', 'summary-card');
+        card.append(element('span', 'summary-label', title), element('strong', 'summary-value', value));
+        cards.appendChild(card);
+      });
+      parent.appendChild(cards);
+
+      const charts = element('div', 'charts-grid');
+      const distributionCanvas = document.createElement('canvas');
+      const countsCanvas = document.createElement('canvas');
+      charts.append(
+        chartPanel('Sentiment distribution', distributionCanvas),
+        chartPanel('Review counts', countsCanvas)
+      );
+      parent.appendChild(charts);
+      if (typeof Chart !== 'undefined') {
+        clearCharts();
+        activeCharts = [
+          new Chart(distributionCanvas, {
+            type: 'doughnut',
+            data: {
+              labels: ['Positive', 'Negative', 'Neutral'],
+              datasets: [{ data: [counts.positive, counts.negative, counts.neutral],
+                backgroundColor: ['#17804a', '#c43d3d', '#a16b12'] }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          }),
+          new Chart(countsCanvas, {
+            type: 'bar',
+            data: {
+              labels: ['Positive', 'Negative', 'Neutral'],
+              datasets: [{ label: 'Reviews', data: [counts.positive, counts.negative, counts.neutral],
+                backgroundColor: ['#17804a', '#c43d3d', '#a16b12'], borderRadius: 6 }]
+            },
+            options: { responsive: true, maintainAspectRatio: false,
+              scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+          })
+        ];
+      }
+    }
+
+    // Create a titled chart container.
+    function chartPanel(title, canvas) {
+      const panel = element('div', 'chart-panel');
+      panel.appendChild(element('h3', '', title));
+      panel.appendChild(canvas);
+      return panel;
+    }
+
+    // Apply the sentiment and text filters to the CSV results table.
+    function filterRows(table, sentimentFilter, searchInput) {
+      const sentiment = sentimentFilter.value;
+      const search = searchInput.value.trim().toLowerCase();
+      table.querySelectorAll('tbody tr').forEach((row) => {
+        const sentimentMatches = sentiment === 'all' || row.dataset.sentiment === sentiment;
+        const searchMatches = row.textContent.toLowerCase().includes(search);
+        row.hidden = !(sentimentMatches && searchMatches);
+      });
+    }
+
+    // Render the CSV summary, filterable table, notices, and download action.
+    function showCsvResults(data) {
+      const wrapper = element('section', 'panel csv-panel');
+      wrapper.appendChild(element('h2', 'section-title', `CSV results: ${data.column}`));
+      for (const notice of data.notices || []) {
+        wrapper.appendChild(element('p', 'notice', notice));
+      }
+      addCsvSummary(wrapper, data.results);
+
+      const controls = element('div', 'table-controls');
+      const sentimentFilter = document.createElement('select');
+      sentimentFilter.setAttribute('aria-label', 'Filter by sentiment');
+      [['all', 'All sentiments'], ['positive', 'Positive'], ['negative', 'Negative'],
+        ['neutral', 'Neutral']].forEach(([value, label]) => {
+        const option = element('option', '', label);
+        option.value = value;
+        sentimentFilter.appendChild(option);
+      });
+      const searchInput = document.createElement('input');
+      searchInput.type = 'search';
+      searchInput.placeholder = 'Search reviews...';
+      searchInput.setAttribute('aria-label', 'Search reviews');
+      controls.append(sentimentFilter, searchInput);
+
+      const scroll = element('div', 'table-scroll');
+      const table = document.createElement('table');
+      table.appendChild(element('thead'));
+      const header = document.createElement('tr');
+      ['Review', 'Sentiment', 'Confidence'].forEach((title) => header.appendChild(element('th', '', title)));
+      table.querySelector('thead').appendChild(header);
+      const body = document.createElement('tbody');
+      for (const result of data.results) {
+        const row = document.createElement('tr');
+        row.dataset.sentiment = result.sentiment;
+        row.append(
+          element('td', 'review-cell', result.review),
+          element('td', `sentiment-cell tone-text-${result.sentiment}`, result.sentiment),
+          element('td', '', `${Number(result.confidence).toFixed(1)}%`)
+        );
+        body.appendChild(row);
+      }
+      table.appendChild(body);
+      scroll.appendChild(table);
+      wrapper.append(controls, scroll);
+      sentimentFilter.addEventListener('change', () => filterRows(table, sentimentFilter, searchInput));
+      searchInput.addEventListener('input', () => filterRows(table, sentimentFilter, searchInput));
+
+      const download = element('button', 'button button-primary', 'Download results (CSV)');
+      download.type = 'button';
+      download.addEventListener('click', () => {
+        const quote = (value) => `"${String(value).replace(/"/g, '""')}"`;
+        const lines = ['review,sentiment,confidence'];
+        data.results.forEach((result) => {
+          lines.push([quote(result.review), quote(result.sentiment),
+            Number(result.confidence).toFixed(1)].join(','));
+        });
+        const blob = new Blob(['\uFEFF', lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'sentiment_results.csv';
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      });
+      wrapper.appendChild(download);
+      show(wrapper);
+    }
+
+    // Validate locally, submit the selected input, and keep the button state in sync.
+    analyzeButton.addEventListener('click', async () => {
+      clearCharts();
+      const review = document.getElementById('review').value;
+      const file = fileInput.files[0];
+      if (!file && !review.trim()) {
+        return show(element('div', 'error-message', 'Enter a review or choose a CSV file.'));
+      }
+      if (!file && review.trim().length < 3) {
+        return show(element('div', 'error-message', 'Review must be at least 3 characters long.'));
+      }
+      if (!file && review.length > 5000) {
+        return show(element('div', 'error-message', 'Review is too long (maximum 5000 characters).'));
+      }
+
+      analyzeButton.disabled = true;
+      analyzeButton.textContent = 'Analyzing...';
+      show(element('div', 'panel loading', 'Analyzing...'));
+      try {
+        if (file) {
+          const form = new FormData();
+          form.append('file', file);
+          const response = await post('/api/predict_csv', { method: 'POST', body: form });
+          if (!response.ok) return show(element('div', 'error-message', response.data.error || 'Could not analyze the CSV.'));
+          showCsvResults(response.data);
+        } else {
+          const response = await post('/api/predict', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ review })
+          });
+          if (!response.ok) return show(element('div', 'error-message', response.data.error || 'Could not analyze the review.'));
+          showSingleResult(response.data);
+        }
+      } finally {
+        analyzeButton.disabled = false;
+        analyzeButton.textContent = 'Analyze';
+      }
+    });
+
+    // Load the chosen product example and clear any selected CSV.
+    document.querySelectorAll('[data-sample]').forEach((button) => {
+      button.addEventListener('click', () => {
+        document.getElementById('review').value = button.dataset.sample;
+        fileInput.value = '';
+      });
+    });
+
+    // Reset both input modes and any displayed result.
+    document.getElementById('clear').addEventListener('click', () => {
+      document.getElementById('review').value = '';
+      fileInput.value = '';
+      clearCharts();
+      output.replaceChildren();
+      output.hidden = true;
+    });
+  </script>
+</body>
+</html>
