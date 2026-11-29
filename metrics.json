@@ -1,0 +1,457 @@
+{
+  "labels": [
+    "negative",
+    "neutral",
+    "positive"
+  ],
+  "model": {
+    "name": "LogisticRegression",
+    "best_hyperparameters": {
+      "C": 10.0
+    }
+  },
+  "model_comparison": [
+    {
+      "model": "LogisticRegression",
+      "baseline_cv_macro_f1": 0.7049,
+      "baseline_cv_accuracy": 0.7129,
+      "cv_macro_f1": 0.7068,
+      "cv_accuracy": 0.7203,
+      "grid_search_best_hyperparameters": {
+        "C": 10.0
+      }
+    },
+    {
+      "model": "Calibrated LinearSVC",
+      "baseline_cv_macro_f1": 0.7022,
+      "baseline_cv_accuracy": 0.7156,
+      "cv_macro_f1": 0.7022,
+      "cv_accuracy": 0.7156,
+      "grid_search_best_hyperparameters": {}
+    },
+    {
+      "model": "ComplementNB",
+      "baseline_cv_macro_f1": 0.5364,
+      "baseline_cv_accuracy": 0.6391,
+      "cv_macro_f1": 0.5364,
+      "cv_accuracy": 0.6391,
+      "grid_search_best_hyperparameters": {}
+    }
+  ],
+  "neutral_gate": {
+    "enabled": true,
+    "t_vader": 0.0,
+    "tau": 0.5,
+    "validation_macro_f1_without_gate": 0.7092,
+    "validation_macro_f1_with_gate": 0.7136,
+    "validation_accuracy_without_gate": 0.7234,
+    "validation_accuracy_with_gate": 0.7266
+  },
+  "validation_gate_metrics": {
+    "without_gate": {
+      "accuracy": 0.7234,
+      "macro_f1": 0.7092,
+      "per_class": {
+        "negative": {
+          "precision": 0.7602,
+          "recall": 0.7792,
+          "f1": 0.7695,
+          "support": 240
+        },
+        "neutral": {
+          "precision": 0.5749,
+          "recall": 0.6,
+          "f1": 0.5872,
+          "support": 160
+        },
+        "positive": {
+          "precision": 0.793,
+          "recall": 0.75,
+          "f1": 0.7709,
+          "support": 240
+        }
+      },
+      "confusion_matrix": [
+        [
+          187,
+          35,
+          18
+        ],
+        [
+          35,
+          96,
+          29
+        ],
+        [
+          24,
+          36,
+          180
+        ]
+      ]
+    },
+    "with_gate": {
+      "accuracy": 0.7266,
+      "macro_f1": 0.7136,
+      "per_class": {
+        "negative": {
+          "precision": 0.7695,
+          "recall": 0.7792,
+          "f1": 0.7743,
+          "support": 240
+        },
+        "neutral": {
+          "precision": 0.5789,
+          "recall": 0.6188,
+          "f1": 0.5982,
+          "support": 160
+        },
+        "positive": {
+          "precision": 0.792,
+          "recall": 0.7458,
+          "f1": 0.7682,
+          "support": 240
+        }
+      },
+      "confusion_matrix": [
+        [
+          187,
+          35,
+          18
+        ],
+        [
+          32,
+          99,
+          29
+        ],
+        [
+          24,
+          37,
+          179
+        ]
+      ]
+    }
+  },
+  "training_datasets": [
+    {
+      "source": "airline_tweets",
+      "name": "Twitter US Airline Sentiment",
+      "samples": 1500,
+      "training_samples": 1200,
+      "test_samples": 300,
+      "class_counts": {
+        "negative": 500,
+        "neutral": 500,
+        "positive": 500
+      }
+    },
+    {
+      "source": "movie_reviews",
+      "name": "NLTK movie_reviews",
+      "samples": 1000,
+      "training_samples": 800,
+      "test_samples": 200,
+      "class_counts": {
+        "negative": 500,
+        "neutral": 0,
+        "positive": 500
+      }
+    },
+    {
+      "source": "yelp_review_full",
+      "name": "Yelp Review Full",
+      "samples": 1500,
+      "training_samples": 1200,
+      "test_samples": 300,
+      "class_counts": {
+        "negative": 500,
+        "neutral": 500,
+        "positive": 500
+      }
+    }
+  ],
+  "download_failures": [],
+  "training_samples": 3200,
+  "test_samples": 800,
+  "test": {
+    "without_gate": {
+      "overall": {
+        "accuracy": 0.7375,
+        "macro_f1": 0.7232,
+        "per_class": {
+          "negative": {
+            "precision": 0.7655,
+            "recall": 0.7833,
+            "f1": 0.7743,
+            "support": 300
+          },
+          "neutral": {
+            "precision": 0.6205,
+            "recall": 0.605,
+            "f1": 0.6127,
+            "support": 200
+          },
+          "positive": {
+            "precision": 0.7852,
+            "recall": 0.78,
+            "f1": 0.7826,
+            "support": 300
+          }
+        },
+        "confusion_matrix": [
+          [
+            235,
+            40,
+            25
+          ],
+          [
+            40,
+            121,
+            39
+          ],
+          [
+            32,
+            34,
+            234
+          ]
+        ]
+      },
+      "by_source": {
+        "airline_tweets": {
+          "accuracy": 0.7633,
+          "macro_f1": 0.7641,
+          "classes_evaluated": [
+            "negative",
+            "neutral",
+            "positive"
+          ],
+          "samples": 300,
+          "per_class": {
+            "negative": {
+              "precision": 0.7755,
+              "recall": 0.76,
+              "f1": 0.7677,
+              "support": 100
+            },
+            "neutral": {
+              "precision": 0.7009,
+              "recall": 0.75,
+              "f1": 0.7246,
+              "support": 100
+            },
+            "positive": {
+              "precision": 0.8211,
+              "recall": 0.78,
+              "f1": 0.8,
+              "support": 100
+            }
+          }
+        },
+        "movie_reviews": {
+          "accuracy": 0.82,
+          "macro_f1": 0.8198,
+          "classes_evaluated": [
+            "negative",
+            "positive"
+          ],
+          "samples": 200,
+          "per_class": {
+            "negative": {
+              "precision": 0.8404,
+              "recall": 0.79,
+              "f1": 0.8144,
+              "support": 100
+            },
+            "neutral": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 0
+            },
+            "positive": {
+              "precision": 0.8019,
+              "recall": 0.85,
+              "f1": 0.8252,
+              "support": 100
+            }
+          }
+        },
+        "yelp_review_full": {
+          "accuracy": 0.6567,
+          "macro_f1": 0.6515,
+          "classes_evaluated": [
+            "negative",
+            "neutral",
+            "positive"
+          ],
+          "samples": 300,
+          "per_class": {
+            "negative": {
+              "precision": 0.6957,
+              "recall": 0.8,
+              "f1": 0.7442,
+              "support": 100
+            },
+            "neutral": {
+              "precision": 0.5227,
+              "recall": 0.46,
+              "f1": 0.4894,
+              "support": 100
+            },
+            "positive": {
+              "precision": 0.732,
+              "recall": 0.71,
+              "f1": 0.7208,
+              "support": 100
+            }
+          }
+        }
+      },
+      "neutral_recall_by_source": {
+        "airline_tweets": 0.75,
+        "movie_reviews": null,
+        "yelp_review_full": 0.46
+      }
+    },
+    "with_gate": {
+      "overall": {
+        "accuracy": 0.7425,
+        "macro_f1": 0.7296,
+        "per_class": {
+          "negative": {
+            "precision": 0.7705,
+            "recall": 0.7833,
+            "f1": 0.7769,
+            "support": 300
+          },
+          "neutral": {
+            "precision": 0.6281,
+            "recall": 0.625,
+            "f1": 0.6266,
+            "support": 200
+          },
+          "positive": {
+            "precision": 0.7905,
+            "recall": 0.78,
+            "f1": 0.7852,
+            "support": 300
+          }
+        },
+        "confusion_matrix": [
+          [
+            235,
+            40,
+            25
+          ],
+          [
+            38,
+            125,
+            37
+          ],
+          [
+            32,
+            34,
+            234
+          ]
+        ]
+      },
+      "by_source": {
+        "airline_tweets": {
+          "accuracy": 0.7733,
+          "macro_f1": 0.7742,
+          "classes_evaluated": [
+            "negative",
+            "neutral",
+            "positive"
+          ],
+          "samples": 300,
+          "per_class": {
+            "negative": {
+              "precision": 0.7835,
+              "recall": 0.76,
+              "f1": 0.7716,
+              "support": 100
+            },
+            "neutral": {
+              "precision": 0.7091,
+              "recall": 0.78,
+              "f1": 0.7429,
+              "support": 100
+            },
+            "positive": {
+              "precision": 0.8387,
+              "recall": 0.78,
+              "f1": 0.8083,
+              "support": 100
+            }
+          }
+        },
+        "movie_reviews": {
+          "accuracy": 0.82,
+          "macro_f1": 0.8198,
+          "classes_evaluated": [
+            "negative",
+            "positive"
+          ],
+          "samples": 200,
+          "per_class": {
+            "negative": {
+              "precision": 0.8404,
+              "recall": 0.79,
+              "f1": 0.8144,
+              "support": 100
+            },
+            "neutral": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 0
+            },
+            "positive": {
+              "precision": 0.8019,
+              "recall": 0.85,
+              "f1": 0.8252,
+              "support": 100
+            }
+          }
+        },
+        "yelp_review_full": {
+          "accuracy": 0.66,
+          "macro_f1": 0.6553,
+          "classes_evaluated": [
+            "negative",
+            "neutral",
+            "positive"
+          ],
+          "samples": 300,
+          "per_class": {
+            "negative": {
+              "precision": 0.7018,
+              "recall": 0.8,
+              "f1": 0.7477,
+              "support": 100
+            },
+            "neutral": {
+              "precision": 0.5281,
+              "recall": 0.47,
+              "f1": 0.4974,
+              "support": 100
+            },
+            "positive": {
+              "precision": 0.732,
+              "recall": 0.71,
+              "f1": 0.7208,
+              "support": 100
+            }
+          }
+        }
+      },
+      "neutral_recall_by_source": {
+        "airline_tweets": 0.78,
+        "movie_reviews": null,
+        "yelp_review_full": 0.47
+      }
+    }
+  },
+  "accuracy": 0.7425,
+  "macro_f1": 0.7296
+}

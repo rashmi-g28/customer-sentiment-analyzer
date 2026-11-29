@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ status }} - Customer Review Sentiment</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="{{ url_for('home') }}">Review Sentiment</a>
+    <div><a href="{{ url_for('home') }}">Home</a>
+      <a href="{{ url_for('metrics') }}">Model Metrics</a></div>
+  </nav>
+  <main class="page">
+    <section class="panel empty-state">
+      <p class="eyebrow">ERROR {{ status }}</p>
+      <h1>We couldn't complete that request</h1>
+      <p>{{ message }}</p>
+      <a class="button button-primary link-button" href="{{ url_for('home') }}">Back to home</a>
+    </section>
+  </main>
+</body>
+</html>

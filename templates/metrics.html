@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Model Metrics - Customer Review Sentiment</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <nav class="site-nav">
+    <a class="brand" href="{{ url_for('home') }}">Review Sentiment</a>
+    <div><a href="{{ url_for('home') }}">Home</a>
+      <a class="active" href="{{ url_for('metrics') }}">Model Metrics</a></div>
+  </nav>
+  <main class="page">
+    <header class="page-heading">
+      <p class="eyebrow">MODEL QUALITY</p>
+      <h1>Performance metrics</h1>
+      <p>Model selection uses training-only cross-validation; final scores use a held-out test split.</p>
+    </header>
+
+    {% if metrics %}
+    <section class="panel chosen-model">
+      <p class="eyebrow">SELECTED CLASSIFIER</p>
+      <h2>{{ metrics.model.name }}</h2>
+      <p>Best hyperparameters: <code>{{ metrics.model.best_hyperparameters|tojson }}</code></p>
+      {% if metrics.neutral_gate.enabled %}
+      <p>Neutral gate: enabled (t_vader={{ metrics.neutral_gate.t_vader }},
+        tau={{ metrics.neutral_gate.tau }}).</p>
+      {% else %}
+      <p>Neutral gate: disabled. {{ metrics.neutral_gate.reason }}</p>
+      {% endif %}
+    </section>
+
+    <section class="summary-grid metrics-summary">
+      <div class="summary-card"><span class="summary-label">Test accuracy</span>
+        <strong class="summary-value">{{ "%.1f"|format(overall.accuracy * 100) }}%</strong></div>
+      <div class="summary-card"><span class="summary-label">Test macro F1</span>
+        <strong class="summary-value">{{ "%.1f"|format(overall.macro_f1 * 100) }}%</strong></div>
+      <div class="summary-card"><span class="summary-label">Neutral F1 without gate</span>
+        <strong class="summary-value">{{ "%.1f"|format(metrics.test.without_gate.overall.per_class.neutral.f1 * 100) }}%</strong></div>
+      <div class="summary-card"><span class="summary-label">Neutral F1 with gate</span>
+        <strong class="summary-value">{{ "%.1f"|format(metrics.test.with_gate.overall.per_class.neutral.f1 * 100) }}%</strong></div>
+    </section>
+
+    <section class="panel metrics-panel">
+      <h2 class="section-title">5-fold cross-validation comparison</h2>
+      <p class="help-text">CV macro F1 and accuracy are measured on training data only; the top baseline candidate receives grid search.</p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Model</th><th>CV macro F1</th><th>CV accuracy</th><th>Grid-search parameters</th></tr></thead>
+          <tbody>
+            {% for candidate in metrics.model_comparison %}
+            <tr>
+              <th scope="row">{{ candidate.model }}{% if candidate.model == metrics.model.name %} (selected){% endif %}</th>
+              <td>{{ "%.4f"|format(candidate.cv_macro_f1) }}</td>
+              <td>{{ "%.4f"|format(candidate.cv_accuracy) }}</td>
+              <td>{{ candidate.grid_search_best_hyperparameters|tojson }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel metrics-panel">
+      <h2 class="section-title">Held-out test metrics by class (with configured gate)</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr></thead>
+          <tbody>
+            {% for label, scores in overall.per_class.items() %}
+            <tr><th scope="row">{{ label|title }}</th>
+              <td>{{ "%.1f"|format(scores.precision * 100) }}%</td>
+              <td>{{ "%.1f"|format(scores.recall * 100) }}%</td>
+              <td>{{ "%.1f"|format(scores.f1 * 100) }}%</td>
+              <td>{{ scores.support }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel metrics-panel">
+      <h2 class="section-title">Held-out results by data source</h2>
+      <div class="source-card-grid">
+        {% for source, scores in metrics.test.with_gate.by_source.items() %}
+        <article class="source-card">
+          <h3>{{ source }}</h3>
+          <p>Accuracy <strong>{{ "%.1f"|format(scores.accuracy * 100) }}%</strong></p>
+          <p>Macro F1 <strong>{{ "%.1f"|format(scores.macro_f1 * 100) }}%</strong></p>
+          <p>Test samples <strong>{{ scores.samples }}</strong></p>
+          {% set neutral_recall = metrics.test.with_gate.neutral_recall_by_source[source] %}
+          <p>Neutral recall
+            <strong>{% if neutral_recall is not none %}{{ "%.1f"|format(neutral_recall * 100) }}%{% else %}N/A (no neutral labels){% endif %}</strong>
+          </p>
+        </article>
+        {% endfor %}
+      </div>
+      <p class="help-text">Source macro F1 averages the classes represented in that source.</p>
+    </section>
+
+    <section class="panel metrics-panel">
+      <h2 class="section-title">Confusion matrix (with configured gate)</h2>
+      <p class="help-text">Rows are actual labels; columns are predicted labels.</p>
+      <div class="table-scroll">
+        <table class="confusion-table">
+          <thead><tr><th>Actual \ Predicted</th>
+            {% for label in metrics.test.with_gate.overall.per_class.keys() %}
+            <th>{{ label|title }}</th>{% endfor %}</tr></thead>
+          <tbody>
+            {% for row in confusion_rows %}
+            <tr><th scope="row">{{ row.label|title }}</th>
+              {% for cell in row.cells %}
+              <td style="background-color: rgba(37, 99, 235, {{ cell.shade }}); color: {% if cell.shade > 0.55 %}white{% else %}#202938{% endif %}">
+                {{ cell.count }}</td>
+              {% endfor %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel metrics-panel">
+      <h2 class="section-title">Datasets used</h2>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Dataset</th><th>Source key</th><th>Rows used</th><th>Train rows</th><th>Test rows</th><th>Class counts</th></tr></thead>
+          <tbody>
+            {% for dataset in metrics.training_datasets %}
+            <tr>
+              <th scope="row">{{ dataset.name }}</th><td>{{ dataset.source }}</td>
+              <td>{{ dataset.samples }}</td><td>{{ dataset.training_samples }}</td>
+              <td>{{ dataset.test_samples }}</td>
+              <td>neg {{ dataset.class_counts.negative }}, neu {{ dataset.class_counts.neutral }}, pos {{ dataset.class_counts.positive }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if metrics.download_failures %}
+      <h3>Dataset download attempts that failed</h3>
+      <ul>{% for failure in metrics.download_failures %}<li>{{ failure }}</li>{% endfor %}</ul>
+      {% endif %}
+    </section>
+    {% else %}
+    <section class="panel empty-state">
+      <h2>Metrics are not available yet</h2>
+      <p>Run <code>python train.py</code> first from the project folder to train the model and create metrics.json.</p>
+    </section>
+    {% endif %}
+
+    <aside class="limitation-note">
+      <strong>Known limitations</strong>
+      <p>Neutral labels come from 3-star ratings and neutral tweets and are subjective. The neutral gate only catches opinion-free text; it cannot resolve mixed or weakly expressed opinions. Domain differences still apply.</p>
+    </aside>
+  </main>
+</body>
+</html>
