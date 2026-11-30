@@ -10,9 +10,13 @@ import html
 import json
 import pathlib
 import re
+import sys
 import urllib.request
 import zipfile
 from typing import Any, Dict, List, Optional, Tuple
+
+if sys.version_info < (3, 13) and "pathlib._local" not in sys.modules:
+    sys.modules["pathlib._local"] = pathlib
 
 import joblib
 import numpy as np
